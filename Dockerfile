@@ -1,19 +1,18 @@
-# Use an official Python 3.9 image as the base
+FROM node:20-alpine AS frontend-build
+
+WORKDIR /web
+COPY web/package*.json ./
+RUN npm ci
+COPY web/ ./
+RUN npm run build
+
 FROM python:3.9-slim
 
-EXPOSE 8080
-
-# Set the working directory to /app
 WORKDIR /app
-
-# Copy the requirements file
 COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY app/ ./app/
+COPY --from=frontend-build /web/dist ./app/static/
 
-# Install the dependencies
-RUN pip install -r requirements.txt
-
-# Copy the app code
-COPY . .
-
-# Run the Streamlit app
-ENTRYPOINT ["streamlit", "run", "app/main.py", "--server.port=8080", "--server.address=0.0.0.0"]
+EXPOSE 8080
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080"]
